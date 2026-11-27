@@ -225,7 +225,7 @@ second bare `add` is satisfied by it — pnpm considers the dependency met and *
 Measured: `add dsh-workbuddy-switcher` exited 0 and left 0.3.6 in place. Name the target version instead:
 
 ```powershell
-dsh plugin --profile desktop add "dsh-workbuddy-switcher@0.3.9" --config.strict-dep-builds=false
+dsh plugin --profile desktop add "dsh-workbuddy-switcher@0.3.10" --config.strict-dep-builds=false
 ```
 
 > - **`--config.strict-dep-builds=false` is required**: pnpm 11 treats the ignored build scripts of

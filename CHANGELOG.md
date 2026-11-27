@@ -4,6 +4,44 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.10] - 2026-11-27
+
+### Fixed
+
+- **Every request that carried an image failed on DSH 0.2.3 with
+  `Image request maxImageBytes must be a positive integer.`** — a screenshot or a tool
+  result containing one killed the whole turn, while text-only turns on the same account
+  worked. Only the workbuddy route was affected; every bundled route could send images.
+
+  DSH 0.2.3 derives a route's per-image byte budget from the route profile:
+
+  ```
+  allocatedBytes = floor(maxRequestImageBytes / requestImageBudgetCount / 4) * 3
+  maxImageBytes  = min(allocatedBytes, maxImageBytes ?? catalogBytes ?? 1 MiB)
+  ```
+
+  The vendored bridge assembles its own route profile by hand — `dsh-llm-pi-ai` does not
+  export its resolver — and carried no `requestImageBudgetCount`. The division therefore
+  produced `NaN`, `Math.min` propagated it, and the attachment encoder rejected the target
+  it was handed. The profile object now carries the share count and the clamp, reproducing
+  the documented defaults (20 shares of 20 MiB, 1 MiB each); older hosts ignore both keys.
+
+  Measured on the failing sessions: the last turn before the failure carried three
+  `image/png` attachments from a tool result (780x1800, 780x2000, 780x2000) on
+  `workbuddy/deepseek-v4.1-flash`. The same error had already been recorded twice on
+  2026-11-25 in another workspace.
+
+### Changed
+
+- `THIRD_PARTY_NOTICES.txt` no longer claims the host bundle is byte-identical: it now
+  names the single object that differs and why.
+
+### Tests
+
+- `test/image-budget.test.js` evaluates the shipped budget constant, re-runs the host's
+  own formula over it, and fails if the result stops being a positive safe integer — plus
+  a case proving a missing share count yields `NaN`, so the field cannot be dropped again.
+
 ## [0.3.8] - 2026-10-29
 
 ### Documentation
