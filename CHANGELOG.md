@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-13
+
+### Fixed
+
+- **DSH 0.3.x refused to load the plugin at all.** The bundle listed it as
+  `incompatible-version`: `engines.dsh` was `>=0.2.1-rc.2 <0.3.0-0`, so the 0.3.0 line
+  fell outside the range and every row it contributes disappeared — no WorkBuddy
+  provider, no settings page, no account panel.
+
+  The upper bound was a guess from the two-package era, not a measured limit. Checked
+  against the running 0.3.0-rc.1 before widening it:
+
+  - every bare import still resolves — `schemastery` 3.20.0, `dsh-llm` 0.1.5-rc.3
+    (`resolveImageAttachmentAccess`, `resolveRetryPolicy`), `dsh-home-paths` 0.1.5-rc.3
+    (`resolveDshHome`), `dsh-llm-pi-ai` 0.1.5-rc.3 (`PiAiAdapter`), `pi-ai` 1.3.0
+    (`createProvider`, `openai-completions.lazy`);
+  - the one host service this plugin registers with, `webServer.register`, still takes
+    `{ kind: "exact" | "prefix", path, handler }`;
+  - the client packages named in `dsh.client.inject` are all still mounted by the
+    0.3.0 Web composition.
+
+  No upgrade guide between v0.2.1-rc.2 and v0.3.0-alpha.1 changes a surface this
+  plugin uses, so this is a stale declaration rather than a code break.
+
+### Changed
+
+- `engines.dsh` is now `>=0.2.1-rc.2`, with no upper bound, and the optional DSH peer
+  ranges match. `engines.dsh` alone decides while it is present; removing its ceiling
+  means a future DSH release cannot gate this plugin out before anyone can test it.
+  The floor stays: the vendored bridge needs the `webServer` and `dsh-llm` shapes that
+  arrived in 0.2.1-rc.2, and 0.1.x never had them.
+
 ## [0.3.10] - 2026-11-27
 
 ### Fixed

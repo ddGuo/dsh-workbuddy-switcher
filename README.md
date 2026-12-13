@@ -197,7 +197,7 @@ WorkBuddy 对**单个模型被限流**和**账号积分用尽**返回的是同�
 
 ### 前置
 
-- DSH `0.2.1-rc.2` 或更新的内核
+- DSH `0.2.1-rc.2` 或更新的内核（含 `0.3.x`；没有上界，见下方说明）
 - 本机已登录过至少一个 WorkBuddy 账号
 
 ### 一句话安装（推荐）
@@ -254,7 +254,14 @@ dsh plugin --profile desktop add "dsh-workbuddy-switcher@<目标版本>" --confi
 dsh plugin --profile desktop version-exemptions   # 看还有没有
 ```
 
-本插件的 peer 与 `engines.dsh` 都写成了范围（`>=0.2.1-rc.2 <0.3.0-0`），DSH 升级不会再被兼容闸门拦住，这类豁免已经没用。
+本插件的 peer 与 `engines.dsh` 都写成了范围（`>=0.2.1-rc.2`，**没有上界**），DSH 升级不会再被兼容闸门拦住，这类豁免已经没用。
+
+>
+> 上界曾经写成 `<0.3.0-0`，结果 DSH 升到 `0.3.0-rc.1` 时整块插件被判 `incompatible-version`、
+> 所有行直接消失。那个上界只是当年两包时代的猜测，不是实测上限：对照 `0.3.0-rc.1` 逐项核对过
+> `schemastery`、`dsh-llm`、`dsh-home-paths`、`dsh-llm-pi-ai`、`pi-ai` 的具名导出与
+> `webServer.register({ kind: "exact", path, handler })` 的签名，都没有变化，所以改成只留下限。
+> 下限保留是有理由的：vendored 桥接依赖 `0.2.1-rc.2` 才出现的 `webServer` 与 `dsh-llm` 形态。
 
 ### 从本地源码装（改代码时用）
 
@@ -578,7 +585,7 @@ Date.UTC(y, m - 1, d, h, min, s) - 8 * 3600 * 1000
 ### DSH 升级后提示「与当前 DSH 不兼容」
 
 **0.3.0 起不会再有这个问题**：模型提供者已内置在本插件，peer 与 `engines.dsh` 都写成了范围
-（`>=0.2.1-rc.2 <0.3.0-0`），同一条兼容闸门对未来 rc 版本直接放行。
+（`>=0.2.1-rc.2`），同一条兼容闸门对未来 rc 版本直接放行。
 
 0.2.x 时代之所以会被拦，是因为提供者当时是独立包，把 6 个 DSH 运行包**精确锁死**在发版时的版本，
 DSH 一升级就被拦在组合阶段，**WorkBuddy 模型整体消失**。而逐包对比 `0.2.1-rc.2` 与 `0.2.1-rc.3`

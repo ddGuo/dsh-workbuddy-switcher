@@ -202,7 +202,7 @@ check-in do not interfere**.
 
 ### Requirements
 
-- DSH `0.2.1-rc.2` or newer
+- DSH `0.2.1-rc.2` or newer (including `0.3.x`; no upper bound — see below)
 - at least one WorkBuddy account signed in on this machine
 
 ### One-line install (recommended)
@@ -268,7 +268,7 @@ If you granted the old package a version exemption, drop it:
 dsh plugin --profile desktop version-exemptions   # see whether anything is left
 ```
 
-This plugin's peers and `engines.dsh` are ranges (`>=0.2.1-rc.2 <0.3.0-0`), so DSH upgrades no longer trip
+This plugin's peers and `engines.dsh` are ranges (`>=0.2.1-rc.2`, **no upper bound**), so DSH upgrades no longer trip
 the compatibility gate and those exemptions have no further use.
 
 ### Installing from local sources (while hacking on the plugin)
@@ -620,7 +620,7 @@ If it never shows up:
 ### After a DSH upgrade: "incompatible with the running DSH"
 
 **This cannot happen from 0.3.0 on.** The model provider is part of this plugin now, and both its
-peers and `engines.dsh` are declared as ranges (`>=0.2.1-rc.2 <0.3.0-0`), which the gate accepts for
+peers and `engines.dsh` are declared as ranges (`>=0.2.1-rc.2`), which the gate accepts for
 future rc releases.
 
 The 0.2.x generation was refused because the provider lived in a separate package that pinned six DSH
