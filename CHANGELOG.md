@@ -4,6 +4,56 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-13
+
+### Fixed
+
+- **A shim that had just stopped listening failed a whole turn with a message
+  that pointed at the wrong thing.** Measured:
+
+  ```
+  pi-ai provider "workbuddy" has no configured model "deepseek-v4.1-flash"
+  ```
+
+  on a machine where all eleven saved account catalogs and both packaged
+  fallback lists carried that id. The chain: the shim is a per-instance loopback
+  server, so a plugin reload, restart, or shutdown closes it and
+  `shim.baseUrl()` then throws `workbuddy shim has no listening address`.
+  `buildModels()` called it on its first line, so `getModels()` threw, and the
+  pi-ai registry swallows that into an empty list:
+
+  ```js
+  getModels(provider) { try { return entry.getModels(); } catch { return []; } }
+  ```
+
+  An empty list makes every id unknown, so `modelOf()` reported `UNKNOWN_MODEL`
+  — and that code is absent from the default `retryableCodes`
+  (`EMPTY_RESPONSE`, `INVALID_TOOL_ARGUMENTS`, `RATE_LIMIT`, `SERVER`, `TIMEOUT`,
+  `TRANSPORT`), so nothing retried. A window of a few hundred milliseconds cost
+  the turn; the next attempt succeeded, which is why it looked intermittent.
+
+  `buildPiModels()` now reads the origin defensively. When the shim has none,
+  descriptors are built against `http://127.0.0.1:1` so the ids still resolve:
+  a request that truly cannot connect then fails as `TRANSPORT`, which the retry
+  policy does retry, and the message names a connection problem instead of
+  claiming a model is missing. Model resolution never needed the port; the next
+  read picks up the rebound one.
+
+  Two related hardenings in the same path: an empty catalog now serves the
+  packaged fallback list instead of none, and the unavailable-shim condition
+  logs once per adapter instead of on every model read.
+
+  Not retried on purpose: widening `retryableCodes` with `UNKNOWN_MODEL` was
+  rejected — it would make a genuinely removed model cost five backoffs (about
+  20 s) and still fail, to cover a window this change removes entirely.
+
+### Tests
+
+- `test/shim-gap.test.js` evaluates the shipped `buildPiModels` helper: a live
+  origin is used verbatim; a throwing origin still yields every id with the
+  unreachable base URL and reports once; the constant is loopback port 1; an
+  empty catalog falls back to the packaged list; the call site passes both the
+  fallback and the logger.
 ## [0.4.0] - 2026-12-13
 
 ### Fixed
