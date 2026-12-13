@@ -21,9 +21,7 @@ still say `dsh-workbuddy-connect`, because the host half registers its routes un
 that name.
 
 The host bundle (`lib/bridge/index.js`, `lib/bridge/host-heartbeat-sjotAEdb.js`,
-`lib/bridge/bin.js`) is byte-identical to the release **except for one object** in
-`lib/bridge/index.js`: `REQUEST_IMAGE_BUDGETS` gains `requestImageBudgetCount` and
-`maxImageBytes`. DSH 0.2.3 derives a route's per-image byte budget by dividing
+`lib/bridge/bin.js`) is byte-identical to the release **except for two places**. DSH 0.2.3 derives a route's per-image byte budget by dividing
 `maxRequestImageBytes` by `requestImageBudgetCount`; the release predates that and
 carried no share count, so the division produced `NaN` and every image-bearing
 request on this route failed with `Image request maxImageBytes must be a positive
@@ -32,6 +30,16 @@ documented defaults (20 shares of 20 MiB, 1 MiB each) and older hosts ignore the
 The release also assembles its route profile by hand — `dsh-llm-pi-ai`'s resolver is
 not exported — so a newly required field has to be adopted there explicitly; this is
 the second such field, after `modelErrors`.
+
+The second place is in `lib/bridge/host-heartbeat-sjotAEdb.js`: Windows app
+discovery learned the layout WorkBuddy 5.13 introduced. The release requires the
+executable to be named `<product>.exe` beside a `version` file and
+`resources\app.asar`, but 5.13 keeps a launcher under that name and puts the
+Electron payload in `versions\<version>\<product>-app.exe`. `isProductElectronExe`
+accepts both spellings, and `versionedAppCandidates` offers the versioned
+payloads newest-first (skipping `.stub` directories) when a registry candidate
+is rejected. `REQUEST_IMAGE_BUDGETS` remains the only change in
+`lib/bridge/index.js`.
 
 Behaviour this plugin adds around the bridge lives in its own modules
 (`lib/channel-guard.js` and the rest of `lib/`), and the browser half is assembled

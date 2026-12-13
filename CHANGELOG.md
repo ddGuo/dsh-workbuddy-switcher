@@ -4,6 +4,54 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-13
+
+### Fixed
+
+- **WorkBuddy 5.13 moved its Electron payload and discovery stopped recognising
+  the install.** Reported as
+
+  ```
+  Windows uninstall records found 1 WorkBuddy candidate, but it did not match the
+  expected app layout (the app's exe beside a version file and
+  resources\app.asar); set WORKBUDDY_ELECTRON_BIN to the installed app's
+  executable to use it
+  ```
+
+  Measured layout on the affected machine:
+
+  ```
+  D:\WorkBuddy\WorkBuddy.exe                      545 KB   launcher, NOT Electron
+  D:\WorkBuddy\versions\5.13.1\WorkBuddy-app.exe    204 MB   Electron 37.10.3
+  D:\WorkBuddy\versions\5.13.1\version            "37.10.3-47"
+  D:\WorkBuddy\versions\5.13.1\resources\app.asar
+  ```
+
+  The uninstall record still names the launcher in `DisplayIcon`, and the layout
+  check required the executable to be named exactly `workbuddy.exe` beside a
+  `version` file and `resources\app.asar`. Both fail for a versioned install, so
+  the single candidate was rejected and the provider refused to start.
+
+  Discovery now recognises the versioned layout: it accepts
+  `<product>-app.exe` as well as `<product>.exe`, and when a registry candidate
+  is rejected it looks in `<install root>\versions\<version>\` and takes the
+  **newest** payload that passes the same checks. Newest-only is deliberate:
+  while an update is staged both payloads are on disk, and accepting both would
+  trip the existing "more than one application was found" rule. Directories
+  beginning with `.` are skipped, which excludes the in-progress `.x.y.z.stub`
+  update directory.
+
+  Version directories are compared numerically per part, so `5.13.10` beats
+  `5.13.9`. The launcher itself is still rejected rather than trusted: the new
+  probe only runs after the layout check said no.
+
+### Tests
+
+- `test/versioned-layout.test.js` evaluates the shipped helpers against an
+  in-memory filesystem that mimics Windows case-insensitivity: both executable
+  spellings accepted, numeric ordering, newest payload chosen with stubs
+  skipped, no `versions` directory yields nothing, and the probe runs strictly
+  after the launcher is rejected.
 ## [0.4.2] - 2026-12-13
 
 ### Fixed
