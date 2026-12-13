@@ -106,3 +106,57 @@ test('a loader that is absent does not make the bundle throw', () => {
     vm.runInContext(BUNDLE, vm.createContext(sandbox), { filename: 'client.bundle.js' });
   });
 });
+
+test('the bundle survives being executed twice in one page', () => {
+  // A client bundle is a classic script, and the host re-executes it in the same
+  // page whenever the artifact rev changes (the rev is derived from the file's
+  // mtime/ctime/size, so every reinstall produces a new one). Top-level
+  // `const`/`let` live in the shared global lexical scope, so a second execution
+  // of a bundle that declares one throws before running a line:
+  //
+  //   run 1: registered=dsh-workbuddy-switcher
+  //   run 2: SyntaxError: Identifier 'LOADER_REGISTRATION' has already been declared
+  //
+  // That was measured as `client-modules: ... loaded without registering`, and it
+  // is why the assembly step wraps this plugin's half in a function scope.
+  const factories = new Map();
+  const loader = {
+    mode: 'queue',
+    pendingQueue: [],
+    load(registration) {
+      factories.set(registration.id, registration.factory);
+      this.pendingQueue.push(registration);
+    },
+    create() { return {}; },
+  };
+  const sandbox = {
+    window: { __ModuleLoader__: loader },
+    console: { log() {}, warn() {}, error() {}, debug() {} },
+    Map, Set, Symbol, Object, Array, JSON, Math, Date, Error, TypeError,
+    Promise, RegExp, String, Number, Boolean, isNaN, parseInt, parseFloat,
+    setTimeout, clearTimeout,
+    fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.self = sandbox.window;
+  const context = vm.createContext(sandbox);
+
+  for (const run of [1, 2, 3]) {
+    assert.doesNotThrow(() => {
+      vm.runInContext(BUNDLE, context, { filename: 'client.bundle.js' });
+    }, `execution ${run} must not throw`);
+    assert.ok(factories.has('dsh-workbuddy-switcher'), `execution ${run} must leave the id registered`);
+  }
+});
+
+test('the assembled bundle declares nothing at global scope', () => {
+  // The wrapper and this plugin's half must both be function-scoped; a stray
+  // top-level `const` would reintroduce the redeclaration failure above.
+  const ownStart = BUNDLE.indexOf('(function registerWorkBuddySwitcherClient()');
+  assert.ok(ownStart > 0, "this plugin's half must be wrapped in its own function scope");
+  const tail = BUNDLE.slice(ownStart);
+  assert.ok(tail.trimEnd().endsWith('})();'), 'the wrapper must close');
+  // The old failure mode: a top-level declaration outside any wrapper.
+  const outsideWrapper = BUNDLE.slice(0, BUNDLE.indexOf('(function mountBundledBridgeClient()'));
+  assert.ok(!/^const |^let /m.test(outsideWrapper), 'no top-level const/let may precede the wrappers');
+});

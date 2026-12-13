@@ -4,6 +4,53 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-13
+
+### Fixed
+
+- **The client half stopped registering after the bundle was ever executed a
+  second time in one page.** Reported as
+
+  ```
+  client-modules: could not load "dsh-workbuddy-switcher":
+    plugins/??dsh-workbuddy-switcher/client.js&rev=...:
+    loaded without registering "dsh-workbuddy-switcher" via __ModuleLoader__.load
+  ```
+
+  A DSH client bundle is a **classic script**, and the host re-executes it in
+  the same page whenever the artifact rev changes. That rev is derived from the
+  file's `mtime`/`ctime`/`size` (`artifactRevision`), so every reinstall
+  produces a new one — and a reinstall is exactly when the page is still open.
+  A classic script's top-level `const`/`let` live in the shared global lexical
+  scope and cannot be redeclared, so the second execution dies at parse time:
+
+  ```
+  run 1: registered=dsh-workbuddy-switcher   error=no
+  run 2: registered=(none)                   SyntaxError: Identifier
+                                             'LOADER_REGISTRATION' has already been declared
+  ```
+
+  The throw is a parse-time failure, so nothing inside the file runs — the
+  registration never happens, and the host then remembers that bundle URL as
+  failed, which is why the page's retry kept reporting the same thing.
+
+  0.3.9 introduced exactly those two top-level declarations
+  (`LOADER_REGISTRATION`, `MODULE_LOADER`) when it guarded the registration;
+  before that the file was a single bare expression, which is why the
+  redeclaration only surfaced on the second execution.
+
+  The assembly step now wraps this plugin's half in its own function scope, so
+  the shipped bundle declares nothing at global scope and any future top-level
+  declaration is harmless.
+
+  Verified by executing the shipped bundle three times in one global scope:
+  every run registers and none throws.
+
+### Tests
+
+- `test/client-registration.test.js` gains two cases: three consecutive
+  executions in one context must each leave the id registered without throwing,
+  and the assembled file must declare nothing outside the two wrappers.
 ## [0.4.1] - 2026-12-13
 
 ### Fixed

@@ -77,6 +77,37 @@ ${bridge
 })();
 `;
 
-writeFileSync(new URL('lib/client.bundle.js', root), `${header}\n${wrapper}\n${own}`, 'utf8');
+/**
+ * Wrap this plugin's half in its own function scope.
+ *
+ * A DSH client bundle is a **classic script**, and the host re-executes it in the
+ * same page whenever the artifact rev changes (the rev comes from the file's
+ * mtime/ctime/size, so any reinstall produces a new one). A classic script's
+ * top-level `const`/`let` live in the shared global lexical scope, so a second
+ * execution throws before running a single line:
+ *
+ *   run 1: registered=dsh-workbuddy-switcher
+ *   run 2: SyntaxError: Identifier 'LOADER_REGISTRATION' has already been declared
+ *
+ * That is the measured `client-modules: ... loaded without registering
+ * "dsh-workbuddy-switcher"` failure: the throw happens at parse time, so the
+ * registration inside the file never runs, and the host remembers the bundle URL
+ * as failed. 0.3.9 introduced exactly two top-level declarations
+ * (`LOADER_REGISTRATION`, `MODULE_LOADER`) when it guarded the registration; the
+ * file had been a single bare expression before, which is why the problem only
+ * appears on the second execution.
+ *
+ * Wrapping here, rather than editing `lib/client.js`, keeps that source readable
+ * and makes any future top-level declaration harmless.
+ */
+const ownWrapped = `(function registerWorkBuddySwitcherClient() {
+${own
+  .split('\n')
+  .map((line) => (line === '' ? '' : `  ${line}`))
+  .join('\n')}
+})();
+`;
+
+writeFileSync(new URL('lib/client.bundle.js', root), `${header}\n${wrapper}\n${ownWrapped}`, 'utf8');
 console.log('wrote lib/client.bundle.js');
 
