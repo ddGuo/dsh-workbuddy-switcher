@@ -4,6 +4,37 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4] - 2026-12-15
+
+### Fixed
+
+- **The Plugins page could not sync this plugin's client.** The account panel and
+  the vendored bridge both registered `plugins.bundle.config` under key
+  `dsh-workbuddy-switcher` at priority 0; DSH 0.3.0 throws on the second entry
+  (`already has an entry for key ...`). The account panel now registers at
+  priority -1, which shadows the bridge's legacy card (the lowest priority
+  renders) and lets the client apply cleanly.
+
+### Changed
+
+- The embedded bridge now uses the switcher's identity throughout: client module
+  id `dsh-workbuddy-switcher-bridge`, name
+  `dsh-workbuddy-switcher-bridge-client`, HTTP routes under
+  `/plugins/dsh-workbuddy-switcher/` (status, probe, ai/status, ai/probe,
+  update), the heartbeat package field, log prefixes, localStorage keys and UI
+  titles. The stale `dsh-workbuddy-connect` release-age exemption is gone too.
+
+### Added
+
+- Each account's 「签到」 button is followed by its running season check-in
+  points (`totalCredits`, e.g. 「积分 5800」). The 「全部签到」 button is followed
+  by the pool total (「共 N 积分」).
+
+### Tests
+
+- Cover the points display (numeric total, null total, stale record).
+- Update the client id and route assertions for the migrated names.
+
 ## [0.4.3] - 2026-12-13
 
 ### Fixed
