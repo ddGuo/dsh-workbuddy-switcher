@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.5] - 2026-12-15
+
+### Fixed
+
+- **Every WorkBuddy model turn failed with 401 / 「API 密钥无效」 after a DSH
+  restart.** The selected archive was only written to `WORKBUDDY_AUTH_FILE` by
+  the in-process `selectAccount` path, so a fresh process lost it and the
+  provider fell back to the WorkBuddy desktop app's encrypted credential.
+  WorkBuddy 5.13's at-rest key helper returned an unusable payload
+  (`not_signed_in`). `apply()` now restores `state.selected` into the matching
+  environment variable before the bridge registers, using the archive's domain
+  for the region. Missing archives and unreadable state are left untouched.
+- **The points shown after the check-in buttons were the season check-in tally,
+  not the account's available credit balance.** `totalCredits` is the
+  check-in-season total (`streakDays * dailyCredit`). The panel now shows the
+  live remaining balance from the WorkBuddy billing endpoint (`fetchCredits`,
+  the same source as the provider status card), cached for 60 seconds and
+  invalidated after check-in, import and delete. A failed read shows `积分 —`
+  with the reason in its tooltip instead of an old or invented number;
+  unlimited accounts show `积分 无限`.
+- The 「全部签到」 total now sums the real finite balances (failed reads and
+  unlimited accounts excluded) instead of the check-in tally.
+
+### Tests
+
+- Startup-restore regression tests for saved CN/global selections, missing
+  archives and malformed state.
+- Host credit-cache tests (real totals, in-flight dedupe, invalidation,
+  failure shape, unlimited) and updated points render tests.
+
 ## [0.4.4] - 2026-12-15
 
 ### Fixed
