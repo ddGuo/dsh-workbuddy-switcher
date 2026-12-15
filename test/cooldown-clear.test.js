@@ -88,6 +88,7 @@ function render(accounts, options = {}) {
       accounts,
       selectedFile: options.selectedFile ?? FILE,
       checkin: { accounts: options.checkinAccounts ?? {} },
+      credits: options.credits ?? {},
       activeModel: ACTIVE_MODEL,
     },
     busy: options.busy,
@@ -306,56 +307,63 @@ test('the component slice still posts to the plugin route', () => {
   assert.ok(component.includes("action: 'clear-cooldown'"));
 });
 
-test('the cumulative check-in points follow the account check-in button', () => {
-  const today = {
-    result: 'already',
-    today: true,
-    day: '2026-12-15',
-    credit: 100,
-    streakDays: 58,
-    totalCredits: 5800,
-    endTime: '2026-12-31 23:59:59',
-    attempts: 1,
-    nextAttemptMs: null,
-    reason: '',
-  };
+
+test('the live credit balance follows the account check-in button', () => {
   const { tree, zh, styles } = render(
     [account(), account({ file: 'second-account.json', uid: 'second-account' })],
-    { checkinAccounts: { [FILE]: today } },
+    { credits: { [FILE]: { total: 2867, unlimited: false, atMs: Date.now() } } },
   );
   const bar = actionBar(tree, styles);
-  // The badge above still reports today's result; right after the button the
-  // running season total is shown, e.g. 「签到 积分 5800」.
-  assert.match(text(bar), /签到积分 5800$/);
-  assert.equal(zh.checkinPoints(5800), '积分 5800');
-  assert.equal(zh.checkinPointsHint, '本季累计签到积分');
+  // The badge above still reports today's check-in; right after the button the
+  // account's actual remaining WorkBuddy balance is shown, e.g. 「签到 积分 2867」.
+  assert.match(text(bar), /签到积分 2867$/);
+  assert.equal(zh.creditPoints(2867), '积分 2867');
+  assert.equal(zh.creditPointsHint, '当前可用积分（来自 WorkBuddy 余额）');
   const pointsNode = [...walk(bar)].find(
-    (node) => node?.type === 'span' && text(node) === '积分 5800',
+    (node) => node?.type === 'span' && text(node) === '积分 2867',
   );
-  assert.ok(pointsNode, 'points label must render next to the check-in button');
-  assert.equal(pointsNode.props.style, styles.points);
-  assert.equal(pointsNode.props.title, zh.checkinPointsHint);
+  assert.ok(pointsNode, 'credit balance must render next to the check-in button');
+  assert.equal(pointsNode.props.style.color, styles.points.color);
+  assert.equal(pointsNode.props.style.fontSize, styles.points.fontSize);
+  assert.equal(pointsNode.props.title, zh.creditPointsHint);
 });
 
-test('an account without a numeric totalCredits renders no points label', () => {
+test('the check-in season tally is not mistaken for the spendable credit balance', () => {
+  const { tree, styles } = render([account()], {
+    checkinAccounts: {
+      [FILE]: { result: 'already', today: true, credit: 100, streakDays: 58, totalCredits: 5800 },
+    },
+  });
+  // No live balance has been fetched yet: the old 5800 from totalCredits must
+  // not be shown after the button.
+  assert.doesNotMatch(text(actionBar(tree, styles)), /积分/);
+  assert.doesNotMatch(text(tree), /积分 5800/);
+});
+
+test('an account without a cached credit answer renders no points label', () => {
   const { tree, styles } = render(
     [account(), account({ file: 'second-account.json', uid: 'second-account' })],
-    {
-      checkinAccounts: {
-        [FILE]: { result: 'already', today: true, credit: 100, totalCredits: null },
-        'second-account.json': { result: 'pending', today: true },
-      },
-    },
+    { credits: { [FILE]: null, 'second-account.json': null } },
   );
   assert.doesNotMatch(text(tree), /积分/);
 });
 
-test('a stale record still carries the running total, but no today badge', () => {
-  const { tree, styles } = render([account()], {
-    checkinAccounts: {
-      [FILE]: { result: 'claimed', today: false, day: '2026-12-14', totalCredits: 5700 },
-    },
+test('a failed balance read shows a dash, not a stale or invented number', () => {
+  const reason = 'workbuddy upstream returned non-JSON (http 401)';
+  const { tree, zh, styles } = render([account()], {
+    credits: { [FILE]: { atMs: Date.now(), error: reason } },
   });
-  assert.match(text(actionBar(tree, styles)), /签到积分 5700$/);
-  assert.doesNotMatch(text(tree), /已领|今日已签/);
+  const bar = actionBar(tree, styles);
+  const node = [...walk(bar)].find((entry) => entry?.type === 'span' && text(entry) === '积分 —');
+  assert.ok(node, 'failed read should render its placeholder');
+  assert.equal(node.props.title, zh.creditPointsError(reason));
+  assert.equal(node.props.style.color, styles.pointsError.color);
+  assert.doesNotMatch(text(bar), /积分 \d/);
+});
+
+test('an unlimited credit balance is shown as unlimited instead of a zero', () => {
+  const { tree, zh } = render([account()], {
+    credits: { [FILE]: { total: 0, unlimited: true, atMs: Date.now() } },
+  });
+  assert.ok(text(tree).includes(zh.creditPointsUnlimited));
 });
