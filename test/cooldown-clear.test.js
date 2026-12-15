@@ -87,7 +87,7 @@ function render(accounts, options = {}) {
     state: {
       accounts,
       selectedFile: options.selectedFile ?? FILE,
-      checkin: { accounts: {} },
+      checkin: { accounts: options.checkinAccounts ?? {} },
       activeModel: ACTIVE_MODEL,
     },
     busy: options.busy,
@@ -304,4 +304,58 @@ test('the component slice still posts to the plugin route', () => {
   // that the clear action still targets the plugin's own route.
   assert.ok(source.includes(ROUTE));
   assert.ok(component.includes("action: 'clear-cooldown'"));
+});
+
+test('the cumulative check-in points follow the account check-in button', () => {
+  const today = {
+    result: 'already',
+    today: true,
+    day: '2026-12-15',
+    credit: 100,
+    streakDays: 58,
+    totalCredits: 5800,
+    endTime: '2026-12-31 23:59:59',
+    attempts: 1,
+    nextAttemptMs: null,
+    reason: '',
+  };
+  const { tree, zh, styles } = render(
+    [account(), account({ file: 'second-account.json', uid: 'second-account' })],
+    { checkinAccounts: { [FILE]: today } },
+  );
+  const bar = actionBar(tree, styles);
+  // The badge above still reports today's result; right after the button the
+  // running season total is shown, e.g. 「签到 积分 5800」.
+  assert.match(text(bar), /签到积分 5800$/);
+  assert.equal(zh.checkinPoints(5800), '积分 5800');
+  assert.equal(zh.checkinPointsHint, '本季累计签到积分');
+  const pointsNode = [...walk(bar)].find(
+    (node) => node?.type === 'span' && text(node) === '积分 5800',
+  );
+  assert.ok(pointsNode, 'points label must render next to the check-in button');
+  assert.equal(pointsNode.props.style, styles.points);
+  assert.equal(pointsNode.props.title, zh.checkinPointsHint);
+});
+
+test('an account without a numeric totalCredits renders no points label', () => {
+  const { tree, styles } = render(
+    [account(), account({ file: 'second-account.json', uid: 'second-account' })],
+    {
+      checkinAccounts: {
+        [FILE]: { result: 'already', today: true, credit: 100, totalCredits: null },
+        'second-account.json': { result: 'pending', today: true },
+      },
+    },
+  );
+  assert.doesNotMatch(text(tree), /积分/);
+});
+
+test('a stale record still carries the running total, but no today badge', () => {
+  const { tree, styles } = render([account()], {
+    checkinAccounts: {
+      [FILE]: { result: 'claimed', today: false, day: '2026-12-14', totalCredits: 5700 },
+    },
+  });
+  assert.match(text(actionBar(tree, styles)), /签到积分 5700$/);
+  assert.doesNotMatch(text(tree), /已领|今日已签/);
 });

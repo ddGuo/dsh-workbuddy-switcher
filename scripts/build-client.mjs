@@ -14,15 +14,15 @@
  *
  * The real loader rejects a second registration of one id by **throwing**
  * (`client-modules: duplicate factory registration for "<id>"`). The vendored
- * bridge registers `dsh-workbuddy-connect`, an id that a page can already hold:
- * a leftover copy of the standalone package, or an earlier generation of this
- * bundle whose registration was not invalidated. Forwarding that registration
- * makes the throw happen at the *first* line of our script — before our own
- * `dsh-workbuddy-switcher` registration is reached — and the host then reports
- * the confusing `loaded without registering "dsh-workbuddy-switcher"`.
+ * bridge registers `dsh-workbuddy-switcher-bridge`, an id that a page can already
+ * hold from an earlier generation of this bundle whose registration was not
+ * invalidated. Forwarding that registration makes the throw happen at the *first*
+ * line of our script — before our own `dsh-workbuddy-switcher` registration is
+ * reached — and the host then reports the confusing
+ * `loaded without registering "dsh-workbuddy-switcher"`.
  *
- * Measured in a loader harness: with `dsh-workbuddy-connect` preloaded, the
- * forwarding version throws on registration and our id never appears; the
+ * Measured in a loader harness: with `dsh-workbuddy-switcher-bridge` preloaded,
+ * the forwarding version throws on registration and our id never appears; the
  * swallowing version loads and registers normally.
  *
  * The bridge's factory is not lost by swallowing it: it is captured in
@@ -39,7 +39,7 @@ const header = `/**
  * GENERATED FILE — do not edit.
  *
  * Assembled by scripts/build-client.mjs from lib/bridge/client.js (vendored
- * dsh-workbuddy-connect@0.7.8, MIT) followed by lib/client.js. Edit those, then
+ * WorkBuddy bridge, MIT) followed by lib/client.js. Edit those, then
  * run \`npm run build:client\`.
  */
 `;

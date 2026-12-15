@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
  * "dsh-workbuddy-switcher" via __ModuleLoader__.load`.
  *
  * Cause: the bundle used to forward the vendored bridge's
- * `dsh-workbuddy-connect` registration to the loader. The real loader throws on a
+ * `dsh-workbuddy-switcher-bridge` registration to the loader. The real loader throws on a
  * duplicate id, so a page that already had that id (a leftover standalone
  * package, or an earlier generation of this bundle) aborted the script at its
  * first line — before our own registration ran.
@@ -69,16 +69,16 @@ test('registers under this plugin id on a clean page', () => {
 });
 
 test('registers even when the vendored bridge id is already loaded', () => {
-  // This is the reported incident: a leftover `dsh-workbuddy-connect` in the
+  // This is the reported incident: a leftover `dsh-workbuddy-switcher-bridge` in the
   // factory map used to abort the script before our own id was reached.
-  const { factories, topLevel, attempts } = load(['dsh-workbuddy-connect']);
+  const { factories, topLevel, attempts } = load(['dsh-workbuddy-switcher-bridge']);
   assert.equal(topLevel, undefined, 'a preloaded bridge id must not break the script');
   assert.ok(factories.has('dsh-workbuddy-switcher'), 'our id must still be registered');
   assert.deepEqual(attempts, ['dsh-workbuddy-switcher'], 'the bridge id is captured, never forwarded');
 });
 
 test('registers even when a previous generation already registered this id', () => {
-  const { factories, topLevel } = load(['dsh-workbuddy-connect', 'dsh-workbuddy-switcher']);
+  const { factories, topLevel } = load(['dsh-workbuddy-switcher-bridge', 'dsh-workbuddy-switcher']);
   assert.equal(topLevel, undefined, 'an in-place upgrade must not throw');
   assert.ok(factories.has('dsh-workbuddy-switcher'));
 });
@@ -87,8 +87,8 @@ test('the bridge factory is still captured so its UI can be mounted', () => {
   const { sandbox } = load();
   const captured = sandbox.window.__DSH_BUNDLED_BRIDGE_CLIENTS__;
   assert.ok(captured instanceof Map, 'the capture map must exist');
-  assert.ok(captured.has('dsh-workbuddy-connect'), 'the vendored bridge factory must be captured');
-  assert.equal(typeof captured.get('dsh-workbuddy-connect'), 'function');
+  assert.ok(captured.has('dsh-workbuddy-switcher-bridge'), 'the vendored bridge factory must be captured');
+  assert.equal(typeof captured.get('dsh-workbuddy-switcher-bridge'), 'function');
 });
 
 test('the bridge is captured but never handed to the loader', () => {

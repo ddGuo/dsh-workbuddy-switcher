@@ -3,8 +3,8 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 
 /**
- * The update reminder used to check the standalone `dsh-workbuddy-connect`
- * package, which 0.3.0 merged into this one. Against the live registry that
+ * The update reminder used to check the standalone predecessor package,
+ * which 0.3.0 merged into this one. Against the live registry that
  * produced a false positive — `0.7.9` "latest" versus a `0.7.8` baseline — whose
  * accept button would reinstall the removed package and register a second
  * `workbuddy` provider.
@@ -75,16 +75,15 @@ test('the recovery prompt names the package a user can actually install', () => 
   assert.ok(start !== -1, 'the English prompt should exist');
   const english = CLIENT.slice(start, start + 400);
   assert.ok(english.includes('dsh-workbuddy-switcher'), 'should name this package');
-  assert.ok(!english.includes('dsh-workbuddy-connect'), 'should not name the merged-away package');
+  assert.ok(!english.includes('dsh-workbuddy-switcher-bridge'), 'should not name the internal bridge id');
 
   // Chinese prompt: assert on the ASCII package name inside a Chinese frame.
   assert.match(CLIENT, /\u628a\u63d2\u4ef6 dsh-workbuddy-switcher \u5b89\u88c5\u6216\u66f4\u65b0/u);
 });
 
-test('served HTTP route paths keep their historical spelling', () => {
-  // These are wire paths the host and browser agree on. Renaming them would
-  // break a running pair across an upgrade, so they deliberately still say
-  // dsh-workbuddy-connect even though the package is now dsh-workbuddy-switcher.
-  assert.match(CLIENT, /WORKBUDDY_UPDATE_PATH = "\/plugins\/dsh-workbuddy-connect\/update"/u);
+test('served HTTP route paths live under this plugin\'s name', () => {
+  // These are wire paths the host and browser agree on; both halves were migrated
+  // off the merged-away package's prefix and now agree on the switcher prefix.
+  assert.match(CLIENT, /WORKBUDDY_UPDATE_PATH = "\/plugins\/dsh-workbuddy-switcher\/update"/u);
   assert.match(INDEX, /WORKBUDDY_UPDATE_PATH/u);
 });

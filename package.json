@@ -5,7 +5,7 @@
   "version": "0.4.3",
   "author": "guoding",
   "contributors": [
-    "corrinehu (dsh-workbuddy-connect, vendored under lib/bridge)"
+    "corrinehu (vendored WorkBuddy bridge under lib/bridge)"
   ],
   "keywords": [
     "dsh-plugin",

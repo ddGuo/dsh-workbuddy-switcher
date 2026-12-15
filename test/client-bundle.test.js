@@ -47,17 +47,17 @@ test('the bundle registers this plugin and parks the bridge for mounting', () =>
   vm.runInNewContext(bundleSource, { window, console, Map, Symbol, JSON, Array, Object, String, Math });
 
   // Only this plugin's id reaches the loader. The vendored bridge's
-  // `dsh-workbuddy-connect` is deliberately NOT forwarded: the loader throws on a
+  // `dsh-workbuddy-switcher-bridge` is deliberately NOT forwarded: the loader throws on a
   // duplicate id, so forwarding it would abort the script on any page that still
   // held that id from a leftover standalone install — before this registration
   // ran. That produced the reported `loaded without registering
   // "dsh-workbuddy-switcher"`; see test/client-registration.test.js.
   assert.ok(registered.has('dsh-workbuddy-switcher'), 'switcher client module must register');
-  assert.equal(registered.has('dsh-workbuddy-connect'), false, 'the bridge id must not be forwarded');
+  assert.equal(registered.has('dsh-workbuddy-switcher-bridge'), false, 'the bridge id must not be forwarded');
 
   // Its factory is parked for the switcher half to mount, which is why the
   // loader never needs it.
-  assert.equal(typeof window.__DSH_BUNDLED_BRIDGE_CLIENTS__?.get('dsh-workbuddy-connect'), 'function');
+  assert.equal(typeof window.__DSH_BUNDLED_BRIDGE_CLIENTS__?.get('dsh-workbuddy-switcher-bridge'), 'function');
 });
 
 test('the switcher half delegates apply to the bundled bridge', () => {
@@ -67,7 +67,7 @@ test('the switcher half delegates apply to the bundled bridge', () => {
 
   // Stand in for the bridge factory the assembly step would have parked.
   window.__DSH_BUNDLED_BRIDGE_CLIENTS__ = new Map([
-    ['dsh-workbuddy-connect', () => ({
+    ['dsh-workbuddy-switcher-bridge', () => ({
       name: 'bridge-client',
       inject: ['slots', 'conversation'],
       apply: (ctx) => calls.push(ctx),
@@ -94,7 +94,7 @@ test('a broken bridge half cannot take the switcher UI down', () => {
   const { window, registered } = loader();
   vm.runInNewContext(ownSource, { window, console: { ...console, error: () => {} }, Map, Symbol, JSON, Array, Object, String, Math });
   window.__DSH_BUNDLED_BRIDGE_CLIENTS__ = new Map([
-    ['dsh-workbuddy-connect', () => ({ apply: () => { throw new Error('boom'); } })],
+    ['dsh-workbuddy-switcher-bridge', () => ({ apply: () => { throw new Error('boom'); } })],
   ]);
 
   const module = registered.get('dsh-workbuddy-switcher')(minimalRequire);
