@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 
@@ -36,13 +37,24 @@ function sliceFunction(name) {
  * @param options.env 环境变量
  * @param options.existing 判定存在的文件集合
  * @param options.registry 假注册表输出（key -> reg query 文本）
+ * @param options.versions 假 versions 目录（目录路径 -> 条目名数组）
  */
-function harness({ env = {}, existing = [], registry = {} } = {}) {
+function harness({ env = {}, existing = [], registry = {}, versions = {} } = {}) {
   const queried = [];
   const context = vm.createContext({
     process: { env },
     join: (...parts) => parts.join('\\'),
+    dirname,
     existsSync: (path) => existing.includes(path),
+    readdirSync: (path) => {
+      const entries = versions[path];
+      if (entries === undefined) {
+        const error = new Error(`ENOENT: no such file or directory, scandir '${path}'`);
+        error.code = 'ENOENT';
+        throw error;
+      }
+      return entries;
+    },
     execFileSync: (command, args) => {
       assert.equal(command, 'reg');
       // 调用形如 execFileSync('reg', ['query', <key>, '/s', '/f', 'WorkBuddy'])
@@ -54,7 +66,7 @@ function harness({ env = {}, existing = [], registry = {} } = {}) {
     },
   });
   vm.runInContext(
-    `${sliceFunction('electronBinCandidates')}\n${sliceFunction('electronBin')}\nglobalThis.candidates = electronBinCandidates;\nglobalThis.pick = electronBin;`,
+    `${sliceFunction('versionedElectronPayloads')}\n${sliceFunction('electronBinCandidates')}\n${sliceFunction('electronBin')}\nglobalThis.candidates = electronBinCandidates;\nglobalThis.pick = electronBin;`,
     context,
   );
   return {
@@ -141,4 +153,57 @@ test('候选列表去重（环境变量与探测结果重合时）', () => {
     existing: [same],
   });
   assert.equal(h.candidates().filter((path) => path === same).length, 1);
+});
+
+test('版本化安装（5.13+）：优先选中 versions\\<版本>\\WorkBuddy-app.exe，而不是根目录的 launcher', () => {
+  // 用户反馈：手动导入报 Unexpected token 'a', "activation"... is not valid JSON。
+  // 根目录的 WorkBuddy.exe 是 launcher，以 Node 运行只会打印 activation-log；
+  // 真正的 Electron 载荷在 versions\<版本>\WorkBuddy-app.exe。
+  const root = 'D:\\WorkBuddy';
+  const launcher = `${root}\\WorkBuddy.exe`;
+  const newest = `${root}\\versions\\5.13.1\\WorkBuddy-app.exe`;
+  const older = `${root}\\versions\\5.12.3\\WorkBuddy-app.exe`;
+  const h = harness({
+    env: {},
+    existing: [launcher, newest, older],
+    registry: {
+      'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall':
+        `    DisplayIcon    REG_SZ    ${launcher},0\r\n`,
+    },
+    versions: { [`${root}\\versions`]: ['5.12.3', '5.13.1', '.5.14.0.stub'] },
+  });
+  assert.equal(h.pick(), newest, '应选版本号最高的 Electron 主程序');
+  const list = h.candidates();
+  assert.ok(list.indexOf(newest) < list.indexOf(launcher), '版本化载荷必须排在根目录 launcher 之前');
+  assert.ok(!list.some((path) => path.includes('.stub')), '下载中的 stub 目录不参与');
+});
+
+test('版本号按数值排序：5.13.10 比 5.13.9 新', () => {
+  const root = 'D:\\WorkBuddy';
+  const launcher = `${root}\\WorkBuddy.exe`;
+  const ten = `${root}\\versions\\5.13.10\\WorkBuddy-app.exe`;
+  const nine = `${root}\\versions\\5.13.9\\WorkBuddy-app.exe`;
+  const h = harness({
+    env: {},
+    existing: [launcher, ten, nine],
+    registry: {
+      'HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall':
+        `    DisplayIcon    REG_SZ    ${launcher},0\r\n`,
+    },
+    versions: { [`${root}\\versions`]: ['5.13.9', '5.13.10'] },
+  });
+  assert.equal(h.pick(), ten);
+});
+
+test('没有 versions 目录的旧安装仍然直接用 WorkBuddy.exe', () => {
+  const exe = 'D:\\WorkBuddy\\WorkBuddy.exe';
+  const h = harness({
+    env: {},
+    existing: [exe],
+    registry: {
+      'HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall':
+        `    DisplayIcon    REG_SZ    ${exe},0\r\n`,
+    },
+  });
+  assert.equal(h.pick(), exe);
 });

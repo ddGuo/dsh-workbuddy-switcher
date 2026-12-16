@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.6] - 2026-12-16
+
+### Fixed
+
+- **手动导入当前账号报 `操作失败: Unexpected token 'a', "activation"... is not
+  valid JSON`，自动导入也一直不生效。** WorkBuddy 5.13 之后有两处前提同时变了，
+  插件老的导入路径两处都没跟上。
+
+  1. **用错了可执行文件。** `lib/index.js` 自带的 `electronBinCandidates()` 仍只认
+     安装根目录的 `WorkBuddy.exe`，但 5.13 的根目录 `WorkBuddy.exe` 只是个 launcher。
+     把它当 Node 运行时 stdout 是 `activation-log launch version=5.13.1 …`，
+     `atRestKeyMaterial()` 对这个 stdout 做 `JSON.parse` 就成了上面那句报错。
+     现在候选里加入 `versions\<版本>\WorkBuddy-app.exe`（按版本号数值取最新，
+     跳过 `.5.x.stub` 下载中目录），并排在 launcher 之前。
+     实测同一 helper 脚本：根目录 launcher 输出 `activation-log…`（JSON.parse 报同一句），
+     `versions\5.13.1\WorkBuddy-app.exe` 输出合法 JSON。
+
+  2. **读错了认证文件。** 新版 WorkBuddy 把当前登录写到
+     `~/.workbuddy/auth/workbuddy-desktop.info`（本次实测 12/16 21:09 写入），
+     而 `%LOCALAPPDATA%\CodeBuddyExtension\...\workbuddy-desktop.info` 是 12/14 留下的
+     上一位账号（uid e953a88e）。`desktopIdentityPath()` 与桥接的 Windows 候选此前
+     只认旧位置，所以即使解密成功也只会反复看到旧账号，看不到新登录的 15350527803
+     （uid 223d342c）。现在插件自身在三个候选里取 **mtime 最新** 的那份，桥接把
+     `~/.workbuddy/auth/` 放在旧位置之前；没有新路径的旧安装行为不变。
+
+  端到端实测（真实文件 + 真实 5.13.1 Electron）：正确选中 `WorkBuddy-app.exe`、
+  读到新版认证文件、拿到 at-rest key，并成功解出 uid `223d342c-f055-4f89-893b-f44b58889fbb`
+  的 accessToken / refreshToken 以及手机号 `153****7803`。该账号原本在失效名单里，
+  自动轮询会走 `replace` 分支用新令牌把它救活。
+
+### Tests
+
+- `test/electron-bin.test.js` 增加 3 项：版本化安装优先于 launcher、版本号按数值排序、
+  无 `versions` 目录的旧安装照旧。
+- 新增 `test/desktop-identity-path.test.js`（5 项）：新版路径较新时优先、旧位置兜底、
+  三处并存取最新、都不存在返回 undefined。
 ## [0.4.5] - 2026-12-15
 
 ### Fixed
