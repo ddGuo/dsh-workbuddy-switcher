@@ -58,7 +58,7 @@ test('autoRefresh off: check-in does not call the refresh endpoint or mark the l
   }
 });
 
-test('autoRefresh on (default): a 401 still renews through the refresh endpoint', async () => {
+test('autoRefresh on (explicitly enabled): a 401 still renews through the refresh endpoint', async () => {
   let statusCalls = 0;
   const stub = stubFetch(async (url) => {
     if (url.includes('/auth/token/refresh')) {
@@ -102,10 +102,12 @@ test('provider auto-refresh honours the getter before rotating a token', () => {
   assert.ok(at > 0 && gate > at && refresh > gate, 'gate must be between needsRefresh and refreshNow');
 });
 
-test('plugin wires the state-backed getter into bridge.apply and exposes the route action', () => {
+test('plugin wires the state-backed getter into bridge.apply and exposes the route action (default off)', () => {
   assert.match(pluginIndex, /bridge\.apply\(ctx, config, \{/);
-  assert.match(pluginIndex, /autoRefresh: async \(\) => \(await readState\(\)\)\.autoRefresh !== false/);
-  assert.match(pluginIndex, /autoRefresh: state\.autoRefresh !== false,/);
+  assert.match(pluginIndex, /autoRefresh: async \(\) => \(await readState\(\)\)\.autoRefresh === true/);
+  assert.match(pluginIndex, /autoRefresh: state\.autoRefresh === true,/);
+  assert.match(pluginIndex, /const autoRefresh = state\.autoRefresh === true;/);
+  assert.ok(!pluginIndex.includes('state.autoRefresh !== false'), 'default must be off when the field is absent');
   assert.match(pluginIndex, /if \(action === 'set-auto-refresh'\)/);
   assert.match(pluginIndex, /state\.autoRefresh = enabled;/);
   assert.match(pluginIndex, /collectDailyCheckin\(credential, \{ archivePath: path, autoRefresh \}\)/);
@@ -117,8 +119,10 @@ test('bridge carries the getter down to the credential store', () => {
   assert.match(bridgeIndex, /autoRefresh === void 0 \? \{\} : \{ autoRefresh \}/);
 });
 
-test('the settings panel renders the switch and reports its state', () => {
+test('the settings panel renders the switch, defaults it off, and reports its state', () => {
   assert.match(clientSource, /autoRefresh: '自动刷新即将过期的登录'/);
+  assert.match(clientSource, /checked: state\?\.autoRefresh === true/);
+  assert.ok(!clientSource.includes('state?.autoRefresh !== false'), 'checkbox must be unchecked when the field is absent');
   assert.match(clientSource, /action: 'set-auto-refresh'/);
   assert.match(clientSource, /zh\.autoRefreshOn/);
   assert.match(clientSource, /zh\.autoRefreshOff/);

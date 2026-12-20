@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.8] - 2026-12-20
+
+### Changed
+
+- **「自动刷新即将过期的登录」默认改为关闭。** 0.4.7 引入该开关时默认为开启；根据用户
+  要求，现在只有用户在设置页显式勾选后才会自动续期。字段缺失（新安装、旧状态文件）
+  一律视为关闭：`state.autoRefresh === true` 才启用。决定放在三处同一口径：
+  设置页复选框（`checked: state?.autoRefresh === true`）、provider 的 `bridge.apply`
+  取值函数、签到扫描传给 `collectDailyCheckin` 的 `autoRefresh`。
+
+  关闭状态下 provider 不再对即将过期的访问令牌调用 `refreshNow()`，签到遇到 401
+  不再尝试刷新，也不会因跳过刷新而把账号标成失效。要使用时在面板底部勾选
+  「自动刷新即将过期的登录」即可。README 同步更新为默认关闭。
+
+  0.4.7 的 tag 留在本地与远端但未发布到 npm；本版本是 npm 上第一个带该开关的版本。
 ## [0.4.7] - 2026-12-20
 
 ### Added

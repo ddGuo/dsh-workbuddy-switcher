@@ -105,13 +105,14 @@ Each row carries a badge: `+100 collected · streak 3` / `already +100 today · 
 `check-in 3/4 today`; the footer has the **daily check-in** switch and an **all accounts**
 button, and every card has its own **check in** button.
 
-> **Token renewal is switchable.** The "auto-refresh logins about to expire" switch is on by default:
-> with it on, a model request whose access token is within five minutes of expiry exchanges the
-> refresh token for a fresh one, and a `401` during check-in renews and writes the archive back
-> atomically (after re-reading the file and abandoning the write if another writer got there
-> first). With the switch off, the plugin never calls the refresh endpoint — not even on a
-> check-in `401` — and a failed check-in read does not mark the login dead. Expired or revoked
-> accounts then have to be signed in again in the WorkBuddy desktop app and imported.
+> **Token renewal is switchable and off by default.** The "auto-refresh logins about to expire"
+> switch is off unless enabled: with it on, a model request whose access token is within five
+> minutes of expiry exchanges the refresh token for a fresh one, and a `401` during check-in
+> renews and writes the archive back atomically (after re-reading the file and abandoning the
+> write if another writer got there first). With the switch off — the default — the plugin never
+> calls the refresh endpoint, not even on a check-in `401`, and a failed check-in read does not
+> mark the login dead. Expired or revoked accounts then have to be signed in again in the
+> WorkBuddy desktop app and imported.
 
 #### What each badge means
 
