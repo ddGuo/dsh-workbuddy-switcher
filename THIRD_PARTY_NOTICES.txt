@@ -21,7 +21,8 @@ still say `dsh-workbuddy-connect`, because the host half registers its routes un
 that name.
 
 The host bundle (`lib/bridge/index.js`, `lib/bridge/host-heartbeat-sjotAEdb.js`,
-`lib/bridge/bin.js`) is byte-identical to the release **except for three places**. DSH 0.2.3 derives a route's per-image byte budget by dividing
+`lib/bridge/bin.js`) is byte-identical to the release **except for the changes listed
+below**. DSH 0.2.3 derives a route's per-image byte budget by dividing
 `maxRequestImageBytes` by `requestImageBudgetCount`; the release predates that and
 carried no share count, so the division produced `NaN` and every image-bearing
 request on this route failed with `Image request maxImageBytes must be a positive
@@ -45,6 +46,12 @@ discovery now probes the WorkBuddy app's own home first
 (`~/.workbuddy/auth/workbuddy-desktop.info`), ahead of the two legacy AppData
 locations. Newer builds write the active login there and leave the old AppData
 file behind, so probing only the legacy paths reads the previous account.
+
+A further change makes the provider's preemptive token renewal switchable:
+`WorkBuddyCredentialStore` accepts an `autoRefresh` getter and skips its
+near-expiry `refreshNow()` when that getter returns false, and `apply()` in
+`lib/bridge/index.js` passes the getter through to the variant stores. With no
+getter supplied the released behaviour is unchanged.
 
 Behaviour this plugin adds around the bridge lives in its own modules
 (`lib/channel-guard.js` and the rest of `lib/`), and the browser half is assembled

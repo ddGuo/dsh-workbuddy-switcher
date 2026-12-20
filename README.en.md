@@ -105,10 +105,13 @@ Each row carries a badge: `+100 collected · streak 3` / `already +100 today · 
 `check-in 3/4 today`; the footer has the **daily check-in** switch and an **all accounts**
 button, and every card has its own **check in** button.
 
-> **Tokens renew themselves.** On a `401` the plugin exchanges the archive's refresh token
-> for a fresh access token and writes it back atomically — after re-reading the file and
-> abandoning the write if another writer got there first. That is what keeps a pool account
-> that has not been selected for weeks from silently going unable to check in.
+> **Token renewal is switchable.** The "auto-refresh logins about to expire" switch is on by default:
+> with it on, a model request whose access token is within five minutes of expiry exchanges the
+> refresh token for a fresh one, and a `401` during check-in renews and writes the archive back
+> atomically (after re-reading the file and abandoning the write if another writer got there
+> first). With the switch off, the plugin never calls the refresh endpoint — not even on a
+> check-in `401` — and a failed check-in read does not mark the login dead. Expired or revoked
+> accounts then have to be signed in again in the WorkBuddy desktop app and imported.
 
 #### What each badge means
 
@@ -177,7 +180,7 @@ Both read the same data:
 | **Plugin settings page** | full list, account details, cooldown state, check-in state, auto-rotate and check-in switches |
 | **Bottom-right floating button** | quick switch popover |
 
-**Plugin settings page** (sidebar → Plugins → `dsh-workbuddy-switcher`): every account is titled with its **masked phone** (e.g. `180****0331`), followed by its region, check-in badge and cooldown badges, with a small "clear" button directly behind each cooldown countdown; the row below carries the full uid and the refresh-token expiry, and the two switches sit at the bottom.
+**Plugin settings page** (sidebar → Plugins → `dsh-workbuddy-switcher`): every account is titled with its **masked phone** (e.g. `180****0331`), followed by its region, check-in badge and cooldown badges, with a small "clear" button directly behind each cooldown countdown; the row below carries the full uid and the refresh-token expiry, and the three switches (auto-rotate, auto-refresh logins about to expire, daily check-in) sit at the bottom.
 
 Rows used to be titled with a uid fragment (`8bc5fd09…b058`), but a hex string does not answer "which login is this?" — with several accounts on one machine, the phone is the thing you recognise. It comes from the WorkBuddy desktop app's identity file, and **upstream only ever sends the masked form**, so that is all this plugin stores and renders: a full-number shape is rejected by the parser, which means a dialable number can neither be stored nor shown here.
 
@@ -757,9 +760,3 @@ MIT. See [LICENSE](./LICENSE).
 ## Related
 
 - [DeepSeek Harness](https://github.com/deepseek-ai) — the runtime this plugin runs on
-
-## Third-party code
-
-The model-provider half (`lib/bridge/`) comes from corrinehu's `dsh-workbuddy-connect`, MIT licensed and
-carried verbatim. The licence and the list of changes are in
-[THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt).

@@ -4,6 +4,41 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.7] - 2026-12-20
+
+### Added
+
+- **「自动刷新即将过期的登录」开关，可关闭自动续期。** 面板底部新增第三个开关（默认开启）：
+  关闭后，provider 的凭据存储不再对即将过期的访问令牌调用 `refreshNow()`（原来在
+  距过期 5 分钟内、每次模型请求前自动换新），签到的 401 分支也不再调用刷新接口，
+  更不会因为没尝试刷新而把账号标成失效。开关状态存在 `workbuddy-switcher.json` 的
+  `autoRefresh` 字段，通过新增路由动作 `set-auto-refresh` 读写。手动「重新导入」不受
+  影响，仍然是救回已撤销登录的途径。
+
+  Bridge 侧的改动：`WorkBuddyCredentialStore` 接受 `autoRefresh` 取值函数，
+  `resolve()` 在 `needsRefresh()` 为真但开关为关闭时直接返回原凭据；
+  `apply(ctx, config, runtimeOptions)` 把这个取值函数传给每个 variant 的 store。
+  不传该函数时（旧调用方）行为与 0.4.6 一致。
+
+### Changed
+
+- README 的「第三方代码 / Third-party code」一节已删除；授权与改动记录仍保留在
+  `THIRD_PARTY_NOTICES.txt` 与 `lib/bridge/LICENSE.txt`。
+- README 的自动续期说明改写：明确续期仅在开关开启时发生，以及关闭后的行为。
+
+### Notes on 2026-12-20 token failures
+
+- 18:07 的签到扫描里 6 个账号收到 `12153 … invalid_grant: refresh token revoked / session revoked`，
+  当时这些存档的访问令牌到期时间在 2026-12-30 至 2027-01-17 之间，都不在 5 分钟自动续期窗口内，
+  属于服务端提前撤销，不是时间到期。
+- WorkBuddy 客户端自己的日志（2026-12-20 17:18:44 / 17:49:59）记录了 `refresh token error: 401`，
+  随后主动调用 logout 端点并 `Server session revoked successfully`。插件扫描发生在之后的 18:07，
+  只是报告了已被撤销的结果；现有证据不足以认定「即将过期自动续期」导致了这次批量撤销。
+
+### Tests
+
+- 新增 `test/auto-refresh.test.js`（6 项）：关闭时签到不发刷新请求、不标记 refreshDead；
+  开启时仍走刷新端点；以及桥接、主插件、客户端三处的接线断言。
 ## [0.4.6] - 2026-12-16
 
 ### Fixed
